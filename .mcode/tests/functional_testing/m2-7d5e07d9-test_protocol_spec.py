@@ -9,7 +9,7 @@ This script supports two modes:
 1. SRC Validation: Tests endpoints and captures responses (no expected_response)
 2. DST Contract Validation: Tests endpoints and validates responses match expected (has expected_response)
 
-Generated at: 2026-03-23T23:07:15.155275+00:00
+Generated at: 2026-03-23T23:11:50.121377+00:00
 Project: rps-py-org-local-2
 Milestone: 2
 """
@@ -179,28 +179,43 @@ TEST_CASES: list[dict[str, Any]] = resolve_env_placeholders(
         "cleanup": null
     },
     {
-        "name": "make_move_duplicate_move",
-        "category": "INVALID_INPUT",
+        "name": "setup_game_with_player1_move",
+        "category": "SETUP",
         "endpoint": "/games/{game_id}/moves",
         "method": "POST",
-        "description": "Create a game, player 1 moves, then player 1 tries to move again \u2014 expect 422",
+        "description": "Setup: Create a game and submit player 1's move to prepare for duplicate move and game completion tests",
         "setup": {
             "endpoint": "/games",
             "method": "POST",
             "body": {},
-            "extract_id_from": "id",
-            "then": {
-                "endpoint": "/games/{id}/moves",
-                "method": "POST",
-                "body": {
-                    "player": 1,
-                    "choice": "rock"
-                }
-            }
+            "extract_id_from": "id"
         },
         "request_data": {
             "path": {
                 "game_id": "$setup_id"
+            },
+            "query": {},
+            "body": {
+                "player": 1,
+                "choice": "rock"
+            }
+        },
+        "expected_status": 200,
+        "store": {
+            "game_with_p1_move": "id"
+        },
+        "cleanup": null
+    },
+    {
+        "name": "make_move_duplicate_move",
+        "category": "INVALID_INPUT",
+        "endpoint": "/games/{game_id}/moves",
+        "method": "POST",
+        "description": "Player 1 tries to move again on a game where they already moved \u2014 expect 422",
+        "setup": null,
+        "request_data": {
+            "path": {
+                "game_id": "$stored.game_with_p1_move"
             },
             "query": {},
             "body": {
@@ -212,38 +227,38 @@ TEST_CASES: list[dict[str, Any]] = resolve_env_placeholders(
         "cleanup": null
     },
     {
+        "name": "setup_complete_game",
+        "category": "SETUP",
+        "endpoint": "/games/{game_id}/moves",
+        "method": "POST",
+        "description": "Setup: Complete the game by submitting player 2's move on the game where player 1 already moved",
+        "setup": null,
+        "request_data": {
+            "path": {
+                "game_id": "$stored.game_with_p1_move"
+            },
+            "query": {},
+            "body": {
+                "player": 2,
+                "choice": "scissors"
+            }
+        },
+        "expected_status": 200,
+        "store": {
+            "completed_game_id": "id"
+        },
+        "cleanup": null
+    },
+    {
         "name": "make_move_game_already_complete",
         "category": "INVALID_INPUT",
         "endpoint": "/games/{game_id}/moves",
         "method": "POST",
-        "description": "Create a game, complete it with both moves, then try another move \u2014 expect 422",
-        "setup": {
-            "endpoint": "/games",
-            "method": "POST",
-            "body": {},
-            "extract_id_from": "id",
-            "then": [
-                {
-                    "endpoint": "/games/{id}/moves",
-                    "method": "POST",
-                    "body": {
-                        "player": 1,
-                        "choice": "rock"
-                    }
-                },
-                {
-                    "endpoint": "/games/{id}/moves",
-                    "method": "POST",
-                    "body": {
-                        "player": 2,
-                        "choice": "scissors"
-                    }
-                }
-            ]
-        },
+        "description": "Try to make a move on a completed game \u2014 expect 422",
+        "setup": null,
         "request_data": {
             "path": {
-                "game_id": "$setup_id"
+                "game_id": "$stored.completed_game_id"
             },
             "query": {},
             "body": {
